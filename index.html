@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liseuse</title>
+<meta name="description" content="Tes PDF à la bonne page, sur l'ordinateur comme sur la tablette.">
+<meta name="theme-color" content="#1e2125">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="preload" href="polices/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(polices/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(polices/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2')}
+/* VOICE : calme et concentré, un outil de révision qui s'efface derrière la page.
+   IDEA : la platine d'un microscope : vis macrométrique (molette rapide) et vis micrométrique (molette précise) pour viser la page.
+   PICTURE : la page elle-même, grande, sur un plan de travail graphite ; deux molettes moletées à droite.
+   COLOUR and TYPE : graphite #26292e, papier blanc, sarcelle #0b7d70 / #39c2ae ; Atkinson Hyperlegible.
+   LAYOUT : bibliothèque et Drive en une colonne ; lecteur plein écran, barre fine en haut, molettes à droite. */
+:root{color-scheme:light dark;--fond:light-dark(#ffffff,#131518);--encre:light-dark(#15171a,#eceef1);--sourd:light-dark(#5a616a,#9da5af);--carte:light-dark(#f1f3f5,#1c1f23);--trait:light-dark(#dce0e4,#2d3137);--accent:light-dark(#0b7d70,#39c2ae);--sur-accent:light-dark(#ffffff,#06201b);--vif:#39c2ae;--bureau:#26292e;--clair:#eceef1;--police:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.5 var(--police);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ecran{position:fixed;inset:0;overflow:auto}
+body:not([data-vue=biblio]) #biblio,body:not([data-vue=drive]) #drive,body:not([data-vue=lecteur]) #lecteur{display:none}
+.bouton{min-height:44px;border-radius:12px;border:1px solid var(--trait);background:var(--fond);padding:0 16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.bouton.fort{background:var(--accent);border-color:var(--accent);color:var(--sur-accent)}
+.bouton:focus-visible,.lien:focus-visible,.carte button:focus-visible,.ligneD:focus-visible,.puce:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lien{border:0;background:none;padding:10px 0;color:var(--accent);font-weight:700;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-vue="biblio">
+
+<section id="biblio" class="ecran">
+<style>
+.col{max-width:780px;margin:0 auto;padding:clamp(22px,5vw,56px) max(5vw,16px) 48px}
+.tete{display:flex;gap:16px;align-items:center}
+.marque{width:58px;height:58px;flex:none}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+.accroche{margin:6px 0 0;color:var(--sourd);font-size:17px;max-width:52ch}
+.tete>div{flex:1}
+#bCompte{flex:none;max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bCompte .rond{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--sur-accent);display:grid;place-items:center;font-size:14px;flex:none}
+#bCompte .mel{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){#bCompte .mel{display:none}#bCompte{padding:0 8px}}
+.bandeau{margin-top:22px;background:var(--carte);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.bandeau p{margin:0;flex:1 1 260px}
+.ouvertures{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.gros{min-height:64px;border:0;border-radius:16px;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:var(--accent);color:var(--sur-accent)}
+.gros.second{background:var(--carte);color:var(--encre);border:1px solid var(--trait)}
+.gros:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.astuce{color:var(--sourd);font-size:14px;margin:10px 2px 0}
+h2.sous{font-size:15px;margin:30px 2px 10px;color:var(--sourd);font-weight:700}
+.puces{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.puce{flex:none;max-width:260px;min-height:44px;border-radius:22px;border:1px solid var(--trait);background:var(--fond);padding:0 14px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.puce span{overflow:hidden;text-overflow:ellipsis}
+.liste{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+#une:not(:empty){margin-top:26px}
+.carte{display:flex;background:var(--carte);border-radius:14px;overflow:hidden}
+.carte .go{flex:1;text-align:left;border:0;background:transparent;padding:14px 16px;cursor:pointer;display:grid;gap:6px}
+.carte.une .go{padding:18px 18px 16px}
+.carte.une .nom{font-size:20px}
+.etiquette{font-size:13px;font-weight:700;color:var(--accent)}
+.nom{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{height:6px;border-radius:3px;background:var(--trait);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.infos{font-size:14px;color:var(--sourd);display:flex;flex-wrap:wrap;gap:2px 8px}
+.infos span+span:not(.dispo)::before{content:"·";margin-right:8px}
+.infos .dispo{flex-basis:100%;color:var(--accent-texte, var(--sourd))}
+.carte .x{width:52px;border:0;background:transparent;color:var(--sourd);cursor:pointer;display:grid;place-items:center}
+.carte .x:hover{color:var(--encre)}
+.confirmer{flex:1;padding:14px 16px;display:grid;gap:10px}
+.confirmer div{display:flex;gap:8px;flex-wrap:wrap}
+.vide{color:var(--sourd);background:var(--carte);border-radius:14px;padding:18px}
+.pied{margin-top:30px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;color:var(--sourd);font-size:14px}
+.pied #etatSync{flex:1 1 280px}
+#depot{position:fixed;inset:12px;border:3px dashed var(--accent);border-radius:22px;background:color-mix(in srgb,var(--fond) 88%,transparent);display:grid;place-items:center;font-size:22px;font-weight:700;z-index:40;pointer-events:none}
+</style>
+<div class="col">
+  <header class="tete">
+    <svg class="marque" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#26292e"/><rect x="11" y="10" width="28" height="40" rx="3" fill="#fff"/><path d="M16 19h18M16 25h18M16 31h14M16 37h18M16 43h10" stroke="#9aa1aa" stroke-width="2" stroke-linecap="round"/><rect x="43" y="12" width="9" height="38" rx="4.5" fill="#3a3e44"/><path d="M44 18h7M44 22h7M44 26h7M44 30h7M44 34h7M44 38h7M44 42h7" stroke="#6b727b" stroke-width="1.4"/><rect x="54" y="22" width="5" height="12" rx="2.5" fill="#39c2ae"/></svg>
+    <div><h1>Liseuse</h1><p class="accroche">Tes PDF à la bonne page, sur l'ordinateur comme sur la tablette.</p></div>
+    <button class="bouton" id="bCompte" hidden></button>
+  </header>
+  <div class="bandeau" id="bandeauConnexion" hidden>
+    <p>Connecte-toi avec Google pour retrouver ta page sur tous tes appareils et ouvrir tes cours depuis Drive.</p>
+    <button class="bouton fort" id="bConnexion">Se connecter avec Google</button>
+  </div>
+  <ul class="liste" id="une" aria-label="Reprendre la lecture"></ul>
+  <div class="ouvertures">
+    <button class="gros" id="bDrive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8.5 4h7l6 10.5-3.5 6h-12L2.5 14.5z"/><path d="M8.5 4l6 10.5H2.5M15.5 4l-6 10.5 3.5 6"/></svg>Ouvrir depuis Drive</button>
+    <button class="gros second" id="bChoisir"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7z"/></svg>Ouvrir un fichier</button>
+  </div>
+  <input type="file" id="choix" accept="application/pdf,.pdf" hidden>
+  <p class="astuce" id="astuce"></p>
+  <div id="blocDossiers" hidden>
+    <h2 class="sous">Dossiers récents</h2>
+    <div class="puces" id="puces"></div>
+  </div>
+  <h2 class="sous" id="titreListe" hidden>Tes autres PDF</h2>
+  <ul class="liste" id="liste"></ul>
+  <p class="vide" id="vide" hidden>Aucun PDF pour l'instant. Ouvre ton premier cours : il apparaîtra ici, avec ta page, sur tous tes appareils.</p>
+  <footer class="pied">
+    <span id="etatSync"></span>
+    <button class="lien" id="bInstaller" hidden>Installer l'appli</button>
+    <button class="lien" id="bReglages1">Réglages</button>
+  </footer>
+</div>
+</section>
+
+<section id="drive" class="ecran">
+<style>
+#drive .col{padding-top:0}
+.tetedrive{position:sticky;top:0;z-index:2;background:var(--fond);display:flex;gap:8px;align-items:center;padding:12px 0 10px}
+.tetedrive h2{margin:0;font-size:22px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib2{width:44px;height:44px;border-radius:12px;border:0;background:var(--carte);display:grid;place-items:center;cursor:pointer;flex:none;color:var(--encre)}
+.ib2:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#dForm{display:flex;gap:8px;margin:0 0 10px}
+#dQ{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--trait);background:var(--carte);padding:0 14px;font-size:16px}
+#dColler{min-height:48px;white-space:nowrap;flex:none}
+@media (max-width:560px){#dColler span{display:none}#dColler{padding:0 13px}}
+.onglets{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.onglet{flex:none;min-height:42px;border-radius:21px;border:1px solid var(--trait);background:var(--fond);padding:0 14px;cursor:pointer;font-weight:700;color:var(--sourd)}
+.onglet[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--sur-accent)}
+.chemin{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;margin:12px 2px 8px;font-size:14px;color:var(--sourd)}
+.chemin button{border:0;background:none;padding:6px 4px;cursor:pointer;color:var(--accent);font-weight:700;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chemin span{color:var(--sourd)}
+.etatD{background:var(--carte);border-radius:14px;padding:18px;display:grid;gap:12px;justify-items:start;margin-top:8px}
+.etatD p{margin:0}
+.listeD{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:2px}
+.ligneD{width:100%;display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 12px;border:0;border-radius:12px;background:transparent;text-align:left;cursor:pointer}
+.ligneD:hover{background:var(--carte)}
+.ligneD .pic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ligneD .pic.dos{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.ligneD .pic.pdf{background:color-mix(in srgb,#d9534f 14%,transparent);color:#c9302c}
+.ligneD .txt{flex:1;display:grid}
+.ligneD .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ligneD .m{font-size:13px;color:var(--sourd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ligneD .ch{font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap}
+.chargeD{color:var(--sourd);padding:18px 4px}
+</style>
+<div class="col">
+  <header class="tetedrive">
+    <button class="ib2" id="dRetour" aria-label="Retour" title="Retour"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <h2 id="dTitre">Drive</h2>
+    <button class="ib2" id="dBiblio" aria-label="Bibliothèque" title="Bibliothèque"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.5M6.5 10v8.5h11V10M10.5 18.5v-4.5h3v4.5"/></svg></button>
+    <button class="ib2" id="dActualiser" aria-label="Actualiser" title="Actualiser"><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  </header>
+  <form id="dForm" role="search"><input id="dQ" type="search" placeholder="Chercher, ou coller un lien Drive" aria-label="Chercher dans Drive, ou coller un lien Drive" enterkeyhint="search" autocomplete="off"><button class="bouton" type="button" id="dColler" title="Ouvrir le lien Drive que tu viens de copier"><svg class="ico" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.6-5.7l-1.3 1.2M14 10a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.6 5.7l1.3-1.2"/></svg><span>Coller un lien</span></button></form>
+  <div class="onglets" role="tablist" id="dOnglets">
+    <button class="onglet" role="tab" data-onglet="recents">Dossiers récents</button>
+    <button class="onglet" role="tab" data-onglet="mien">Mon Drive</button>
+    <button class="onglet" role="tab" data-onglet="partages">Partagés avec moi</button>
+    <button class="onglet" role="tab" data-onglet="drives">Drives partagés</button>
+  </div>
+  <nav class="chemin" id="dChemin" aria-label="Emplacement"></nav>
+  <div id="dEtat"></div>
+  <ul class="listeD" id="dListe"></ul>
+</div>
+</section>
+
+<section id="lecteur" class="ecran">
+<style>
+#lecteur{overflow:hidden;background:var(--bureau);color:var(--clair);--gout:104px;color-scheme:dark}
+@media (pointer:coarse){#lecteur{--gout:112px}}
+@media (max-width:560px){#lecteur{--gout:96px}}
+body.sans-molettes #lecteur{--gout:0px}
+#vue{position:absolute;top:0;left:0;bottom:0;right:var(--gout);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;outline:none;scrollbar-width:none}
+#vue::-webkit-scrollbar{display:none}
+body.sans-molettes #vue{scrollbar-width:thin;scrollbar-color:#5b616a transparent}
+body.sans-molettes #vue::-webkit-scrollbar{display:block;width:10px}
+#feuilles{position:relative;transform-origin:0 0}
+.feuille{position:absolute;background:#fff;contain:layout style;box-shadow:0 1px 2px rgba(0,0,0,.45),0 8px 22px rgba(0,0,0,.28);--user-unit:1;--total-scale-factor:calc(var(--scale-factor) * var(--user-unit));--scale-round-x:1px;--scale-round-y:1px}
+.feuille::before{content:attr(data-n);position:absolute;inset:0;display:grid;place-items:center;color:#c5c9ce;font:700 clamp(28px,7vw,72px)/1 var(--police)}
+.feuille canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+.calque{position:absolute;inset:0;pointer-events:none}
+.calque.surl{opacity:.5;z-index:1}
+.calque.surl.plein{mix-blend-mode:multiply}
+.calque.surl i,.calque.rep i{position:absolute;display:block;border-radius:2px}
+.c-jaune{background:#ffe600}.c-vert{background:#62e07a}.c-rose{background:#ff8fc7}.c-bleu{background:#7cc4ff}
+.calque.rep{z-index:1}
+.calque.rep i{background:rgba(255,140,0,.32);outline:1px solid rgba(220,110,0,.65)}
+.calque.rep i.actif{background:rgba(255,90,0,.5);outline:2px solid #e65100}
+/* Couche de texte (PDF.js) : invisible, mais sélectionnable */
+.textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;opacity:1;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;z-index:2;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.textLayer > :not(.markedContent),.textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.textLayer .markedContent{display:contents}
+.textLayer span[role=img]{user-select:none;cursor:default}
+.textLayer ::selection{background:rgba(0,90,255,.28)}
+.textLayer br::selection{background:transparent}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+.textLayer.selecting .endOfContent{top:0}
+.liens{position:absolute;inset:0;z-index:3;pointer-events:none}
+.liens>*{position:absolute;display:block;pointer-events:auto;border:0;margin:0;padding:0;border-radius:3px;background:transparent;cursor:pointer}
+.liens>:hover,.liens>:focus-visible{background:rgba(11,125,112,.16);outline:1.5px solid rgba(11,125,112,.55)}
+
+#barre{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;gap:2px;padding:0 6px;background:#1e2125;box-shadow:0 1px 0 rgba(255,255,255,.07);transition:transform .2s ease;z-index:5}
+#lecteur.barre-cachee #barre{transform:translateY(-100%)}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:transparent;display:grid;place-items:center;cursor:pointer;flex:none;color:var(--clair)}
+.ib:hover{background:rgba(255,255,255,.08)}
+.ib:focus-visible,.pill:focus-visible,.mbtn:focus-visible{outline:2px solid var(--vif);outline-offset:1px}
+.ib[aria-pressed=false]{color:#8d949d}
+.ib[aria-pressed=true].bascule{background:rgba(57,194,174,.18);color:var(--vif)}
+#titre{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.pill{height:36px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:transparent;padding:0 12px;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--clair);flex:none}
+#bMode{min-width:86px}
+#barre .espace{display:none}
+@media (max-width:720px){#titre,#bOuvrir,#bMoins,#bPlus{display:none}#barre .espace{display:block;flex:1}#bMode{min-width:0;padding:0 8px}}
+@media (max-width:520px){#bMolettes,#bPlein{display:none}#barre{gap:2px}}
+
+#molettes{position:absolute;right:0;top:0;bottom:0;width:var(--gout);display:flex;justify-content:flex-end;gap:10px;padding:64px 10px 14px 6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){#molettes{padding-right:18px}}
+@media (max-width:560px){#molettes{gap:6px;padding-right:12px}}
+body.sans-molettes #molettes{display:none}
+.precise{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.mbtn{width:44px;height:44px;border-radius:12px;border:0;background:#353a40;color:var(--clair);display:grid;place-items:center;cursor:pointer}
+.mbtn:active{background:#454b52}
+#tambour{width:44px;height:min(46vh,320px);border-radius:14px;cursor:ns-resize;touch-action:none;background:linear-gradient(#000a,#0000 26%,#0000 74%,#000a),repeating-linear-gradient(#737a83 0 2px,#3c4046 2px 4px,#25282c 4px 10px);background-size:100% 100%,100% 10px;background-position:0 0,0 var(--rot,0px);box-shadow:inset 0 0 0 1px #ffffff1a,0 8px 18px #0007}
+#tambour.actif{box-shadow:inset 0 0 0 2px var(--vif),0 8px 18px #0007}
+#rail{position:relative;width:34px;border-radius:17px;background:#1b1d21;box-shadow:inset 0 0 0 1px #ffffff17;cursor:pointer;touch-action:none}
+#rail::before{content:"";position:absolute;inset:12px 15px;background:repeating-linear-gradient(to bottom,#ffffff3d 0 1px,transparent 1px 10%)}
+#chapitres{position:absolute;inset:28px 0;pointer-events:none}
+#chapitres i{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:#f2b84b;opacity:.9}
+#poignee{position:absolute;left:2px;right:2px;top:0;height:56px;border-radius:15px;background:var(--vif);color:#06201b;display:grid;place-items:center;font:700 11px/1 var(--police);font-variant-numeric:tabular-nums;transform:translateY(var(--y,0px));box-shadow:0 4px 12px #0008;z-index:1}
+#rail.actif #poignee{box-shadow:0 0 0 3px #39c2ae66,0 4px 12px #0008}
+
+#bulle{position:absolute;right:calc(var(--gout) + 14px);top:50%;translate:0 -50%;max-width:min(70vw,420px);padding:10px 16px;border-radius:16px;background:#15171aee;border:1px solid #39c2ae99;color:#fff;opacity:0;pointer-events:none;transition:opacity .12s;z-index:6}
+#bulle b{font:700 44px/1 var(--police);font-variant-numeric:tabular-nums;white-space:nowrap}
+#bulle small{font-size:16px;color:#b9c0c8;margin-left:6px}
+#bulleChap{display:block;font-size:14px;color:#f2b84b;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lecteur.scrub #bulle{opacity:1}
+#retour{position:absolute;left:14px;bottom:16px;z-index:6;min-height:44px;border-radius:22px;border:0;padding:0 16px;background:#f2f4f6;color:#15171a;font-weight:700;box-shadow:0 6px 18px #0009;cursor:pointer}
+#ailleurs{position:absolute;left:calc((100% - var(--gout)) / 2);bottom:16px;translate:-50% 0;z-index:7;display:flex;align-items:center;gap:6px;max-width:calc(100% - var(--gout) - 24px);padding:6px 6px 6px 16px;border-radius:24px;background:#f2f4f6;color:#15171a;box-shadow:0 6px 18px #0009;font-size:15px}
+#ailleurs button{min-height:40px;border:0;border-radius:20px;background:transparent;color:inherit;font-weight:700;padding:0 12px;cursor:pointer;flex:none}
+#ailleurs #ailleursOui{background:#0b7d70;color:#fff;padding:0 16px}
+@media (max-width:900px){#ailleurs{bottom:72px}}
+#aideFocus{position:absolute;left:50%;top:64px;translate:-50% 0;z-index:6;background:#15171aee;border:1px solid #ffffff22;padding:8px 14px;border-radius:12px;font-size:14px;pointer-events:none}
+
+#miniBarre{position:fixed;z-index:20;display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:#15171a;color:#fff;box-shadow:0 8px 24px #0009}
+#miniBarre button{min-height:40px;border:0;border-radius:10px;background:transparent;color:#fff;padding:0 10px;font-weight:700;cursor:pointer;white-space:nowrap}
+#miniBarre button:hover{background:#ffffff1a}
+#miniBarre .pastille{width:40px;padding:0;display:grid;place-items:center}
+#miniBarre .pastille i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 2px #0003}
+#miniBarre .sep{width:1px;align-self:stretch;background:#ffffff26;margin:4px 2px}
+
+.volet{position:absolute;top:60px;right:calc(var(--gout) + 10px);z-index:7;width:min(400px,calc(100vw - var(--gout) - 20px));max-height:calc(100% - 76px);display:flex;flex-direction:column;background:#1d2024;border:1px solid #ffffff1f;border-radius:16px;box-shadow:0 16px 40px #000a;color:var(--clair)}
+#lecteur.barre-cachee .volet{top:10px;max-height:calc(100% - 26px)}
+.volet .haut{display:flex;align-items:center;gap:6px;padding:10px 10px 6px 14px}
+.volet h3{margin:0;font-size:16px;flex:1}
+.volet input{flex:1;min-height:44px;border-radius:12px;border:1px solid #ffffff33;background:#0003;padding:0 12px;font-size:16px;color:var(--clair)}
+.volet .compte{padding:2px 14px 8px;font-size:13px;color:#b8c0c9;display:flex;align-items:center;gap:6px}
+.volet .compte .ib{width:36px;height:36px}
+.volet ul{list-style:none;margin:0;padding:0 6px 8px;overflow:auto}
+.volet li button{width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:9px 10px;cursor:pointer;color:var(--clair);display:grid;gap:2px}
+.volet li button:hover,.volet li button[aria-current=true]{background:#ffffff14}
+.volet li .p{font-size:12px;font-weight:700;color:var(--vif)}
+.volet li .e{font-size:14px;color:#d9dde2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.volet li .e mark{background:#ffb34755;color:#fff;border-radius:3px;padding:0 1px}
+.volet li .e .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.volet .videV{padding:10px 14px 14px;color:#b8c0c9;font-size:14px}
+
+#chargement{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:var(--bureau);padding:16px}
+.boite{width:min(100%,420px);background:#1d2024;border-radius:18px;padding:22px;box-shadow:0 20px 50px #0008;display:grid;gap:12px}
+.boite .nom{font-size:18px}
+.barreProg{height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden}
+.barreProg i{display:block;height:100%;width:0;background:var(--vif);transition:width .15s}
+.boite input{min-height:44px;border-radius:12px;border:1px solid #ffffff33;background:#0003;padding:0 12px;font-size:16px}
+.boite .bouton{background:#2a2e33;border-color:#ffffff26;color:var(--clair)}
+.boite .bouton.fort{background:var(--vif);border-color:var(--vif);color:#06201b}
+</style>
+<div id="vue" tabindex="-1"><div id="feuilles"></div></div>
+<div id="molettes">
+  <div class="precise">
+    <button class="mbtn" id="mPrec" aria-label="Page précédente"><svg class="ico" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <div id="tambour" role="slider" aria-label="Molette précise : une page par cran" aria-valuemin="1" title="Molette précise (micrométrique) : une page par cran"></div>
+    <button class="mbtn" id="mSuiv" aria-label="Page suivante"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div id="rail" role="slider" aria-label="Molette rapide : tout le document" aria-valuemin="1" title="Molette rapide (macrométrique) : tout le document"><div id="chapitres"></div><div id="poignee"><span id="poigneeNum">1</span></div></div>
+</div>
+<header id="barre">
+  <button class="ib" id="bBiblio" aria-label="Retour" title="Retour"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button class="ib" id="bOuvrir" aria-label="Ouvrir un autre PDF" title="Ouvrir un autre PDF"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7z"/></svg></button>
+  <span id="titre"></span>
+  <span class="espace"></span>
+  <button class="pill" id="bPage" title="Aller à une page">1 / 1</button>
+  <button class="ib" id="bChercher" aria-label="Chercher dans le PDF" title="Chercher dans le PDF (Ctrl + F)"><svg class="ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+  <button class="ib" id="bSurl" aria-label="Mes surlignages" title="Mes surlignages"><svg class="ico" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5L10 19H5v-5z"/><path d="M4 21h16"/></svg></button>
+  <button class="ib" id="bMoins" aria-label="Dézoomer" title="Dézoomer"><svg class="ico" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+  <button class="pill" id="bMode" title="Ajuster à la largeur ou à la page">Largeur</button>
+  <button class="ib" id="bPlus" aria-label="Zoomer" title="Zoomer"><svg class="ico" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+  <button class="ib" id="bMolettes" aria-pressed="true" aria-label="Afficher les molettes" title="Afficher ou masquer les molettes"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="4" width="6" height="16" rx="3"/><rect x="14" y="7" width="5" height="10" rx="2.5"/><path d="M6.5 9h3M6.5 12h3M6.5 15h3"/></svg></button>
+  <button class="ib" id="bPlein" aria-label="Plein écran" title="Plein écran"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="bReglages" aria-label="Réglages" title="Réglages"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
+<div id="bulle" aria-hidden="true"><b id="bulleNum">1</b><small id="bulleTot">/ 1</small><span id="bulleChap" hidden></span></div>
+<button id="retour" hidden></button>
+<div id="ailleurs" hidden role="status"><span id="ailleursTxt"></span><button id="ailleursOui">Y aller</button><button id="ailleursNon" aria-label="Rester ici" title="Rester ici"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+<div id="aideFocus" hidden>Clique sur la page pour lire avec ↑ ↓</div>
+<div class="volet" id="vRecherche" hidden role="search">
+  <form class="haut" id="fRecherche"><input id="qRecherche" type="search" placeholder="Chercher dans ce PDF (accents facultatifs)" aria-label="Chercher dans ce PDF" enterkeyhint="search" autocomplete="off">
+    <button class="ib" type="button" id="rPrec" aria-label="Résultat précédent"><svg class="ico" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="ib" type="button" id="rSuiv" aria-label="Résultat suivant"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="ib" type="button" id="rFermer" aria-label="Fermer la recherche"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></form>
+  <div class="compte" id="rCompte"></div>
+  <ul id="rListe"></ul>
+</div>
+<div class="volet" id="vSurl" hidden>
+  <div class="haut"><h3>Mes surlignages</h3><button class="ib" type="button" id="sFermer" aria-label="Fermer"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+  <ul id="sListe"></ul>
+  <p class="videV" id="sVide">Sélectionne du texte puis touche une couleur pour surligner. Tes surlignages apparaîtront ici, sur tous tes appareils.</p>
+</div>
+<div id="chargement" hidden>
+  <div class="boite">
+    <span id="chNom" class="nom"></span>
+    <span id="chTexte">Ouverture…</span>
+    <div class="barreProg" id="chProg" hidden><i></i></div>
+    <form id="chMdp" hidden><input type="password" id="mdp" placeholder="Mot de passe du PDF" autocomplete="off" aria-label="Mot de passe du PDF"></form>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bouton fort" id="chOk" hidden>Ouvrir</button><button class="bouton" id="chAnnuler">Annuler</button></div>
+  </div>
+</div>
+</section>
+
+<div id="miniBarre" hidden role="toolbar" aria-label="Texte sélectionné"></div>
+<div id="depot" hidden>Lâche ton PDF ici</div>
+
+<div id="voile" hidden>
+<style>
+#voile{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:30;padding:16px}
+.panneau{background:var(--fond);color:var(--encre);border-radius:18px;padding:22px;width:min(100%,500px);max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 60px #0009}
+.panneau h3{margin:0 0 14px;font-size:22px;line-height:1.1}
+.panneau h4{margin:18px 0 4px;font-size:14px;color:var(--sourd)}
+.ligne{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--trait)}
+.ligne label,.ligne .lib{flex:1}
+.ligne small{display:block;color:var(--sourd);font-size:13px}
+.ligne input[type=range]{width:42%;accent-color:var(--accent)}
+.ligne output{min-width:48px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.interrupteur{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--trait);position:relative;cursor:pointer;flex:none;transition:background .15s}
+.interrupteur::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:translate .15s}
+.interrupteur:checked{background:var(--accent)}
+.interrupteur:checked::after{translate:22px 0}
+.interrupteur:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.touches{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:6px 0 0}
+.touches kbd{justify-self:start;align-self:start;font:700 13px var(--police);background:var(--carte);border:1px solid var(--trait);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.panneau .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.sommaire{list-style:none;margin:16px 0 0;padding:8px 0 0;max-height:42vh;overflow:auto;border-top:1px solid var(--trait)}
+.sommaire button{width:100%;display:flex;gap:10px;align-items:baseline;justify-content:space-between;text-align:left;border:0;background:transparent;padding:10px 8px;border-radius:10px;cursor:pointer}
+.sommaire button:hover,.sommaire button[aria-current=true]{background:var(--carte)}
+.sommaire button[aria-current=true] span{color:var(--accent);font-weight:700}
+.sommaire small{color:var(--sourd);white-space:nowrap}
+#allerNum{width:100%;min-height:52px;border-radius:12px;border:1px solid var(--trait);background:var(--carte);font-size:22px;padding:0 14px;font-variant-numeric:tabular-nums}
+</style>
+<div class="panneau" id="pReglages" role="dialog" aria-modal="true" aria-labelledby="tReglages" hidden>
+  <h3 id="tReglages">Réglages</h3>
+  <div class="ligne"><span class="lib">Compte<small id="rCompteTxt">Pas connecté</small></span><button class="bouton" id="rCompteBtn">Se connecter</button></div>
+  <div class="ligne" id="ligneDrive"><span class="lib">Google Drive<small id="rDriveTxt"></small></span><button class="bouton" id="rDriveBtn"></button></div>
+  <div class="ligne"><label for="rVitesse">Vitesse avec ↑ ↓<small>Toujours la même vitesse. × 1 : comme Chrome. × 1,5 : comme EDNi+.</small></label><input type="range" id="rVitesse" min="0.25" max="3" step="0.05"><output id="oVitesse">× 1,5</output></div>
+  <div class="ligne"><label for="rDouble">Double appui sur ↑ ou ↓<small>Un appui bref puis aussitôt un second : 2 fois plus vite.</small></label><input type="checkbox" class="interrupteur" id="rDouble"></div>
+  <div class="ligne"><label for="rMolettes">Molettes<small>Sur cet appareil.</small></label><input type="checkbox" class="interrupteur" id="rMolettes"></div>
+  <h4>Raccourcis</h4>
+  <div class="touches">
+    <kbd>↑ ↓</kbd><span>Lire en continu, arrêt net au relâchement</span>
+    <kbd>← →</kbd><span>Page précédente, page suivante</span>
+    <kbd>Espace, Pg↓ Pg↑</kbd><span>Un écran plus bas ou plus haut</span>
+    <kbd>Ctrl + F</kbd><span>Chercher dans le PDF ; Entrée pour le résultat suivant</span>
+    <kbd>Début, Fin</kbd><span>Première et dernière page</span>
+    <kbd>G</kbd><span>Texte sélectionné : le chercher sur Google</span>
+    <kbd>Ctrl + molette</kbd><span>Zoom ; sur la tablette, pince avec deux doigts</span>
+    <kbd>Alt + ←</kbd><span>Écran précédent, comme le geste retour de la tablette</span>
+  </div>
+  <p class="astuce" id="etatSync2"></p>
+  <p class="astuce" id="aideInstall"></p>
+  <p class="astuce" id="rVersion"></p>
+  <div class="actions"><button class="bouton" id="bInstaller2" hidden>Installer l'appli</button><button class="bouton fort" id="fermerReglages">Fermer</button></div>
+</div>
+<div class="panneau" id="pAller" role="dialog" aria-modal="true" aria-labelledby="tAller" hidden>
+  <h3 id="tAller">Aller à la page</h3>
+  <form id="fAller"><input id="allerNum" type="number" inputmode="numeric" min="1" aria-label="Numéro de page"></form>
+  <div class="actions"><button class="bouton fort" id="allerOk">Y aller</button><button class="bouton" id="allerNon">Annuler</button></div>
+  <ul class="sommaire" id="sommaire" hidden aria-label="Sommaire"></ul>
+</div>
+<div class="panneau" id="pFichier" role="dialog" aria-modal="true" aria-labelledby="tFichier" hidden>
+  <h3 id="tFichier">Ce PDF n'est pas encore ici</h3>
+  <p id="txtFichier"></p>
+  <div class="actions"><button class="bouton fort" id="fichierDrive" hidden>Chercher dans Drive</button><button class="bouton" id="fichierOk">Choisir le fichier</button><button class="bouton" id="fichierNon">Annuler</button></div>
+</div>
+</div>
+
+<div id="toasts" aria-live="polite">
+<style>
+#toasts{position:fixed;left:50%;bottom:18px;translate:-50% 0;display:grid;gap:8px;z-index:50;width:min(92vw,520px);pointer-events:none}
+body[data-vue=lecteur]:has(#ailleurs:not([hidden])) #toasts{bottom:84px}
+@media (max-width:900px){body[data-vue=lecteur]:has(#ailleurs:not([hidden])) #toasts{bottom:140px}}
+.toast{pointer-events:auto;background:#15171a;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0009;font-size:15px}
+.toast button{margin-left:auto;border:0;background:var(--vif);color:#06201b;border-radius:10px;min-height:36px;padding:0 12px;font-weight:700;cursor:pointer;flex:none}
+</style>
+</div>
+
+<script src="config.js"></script>
+<script type="module" src="app.js?v=b0cfb4"></script>
+</body>
+</html>
