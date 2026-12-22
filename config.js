@@ -1,16 +1,14 @@
 // Configuration de ta liseuse.
-// Tant que ce fichier est vide, le site marche quand même, mais seulement sur l'appareil
-// où tu lis (pas de synchro, pas de Drive). Le guide explique où trouver chaque valeur.
+// Ce ne sont pas des mots de passe : ces valeurs désignent ton projet. Tes données sont
+// protégées par ton compte Google et par les règles publiées dans Firestore.
 window.LISEUSE_CONFIG = {
-  // Étape « Firebase » du guide : colle ici les valeurs de « firebaseConfig ».
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+    apiKey: "AIzaSyBZRNOXA5nTCgQSrrTd1UlQI6f5GHozJ9w",
+    authDomain: "liseuse-4d450.firebaseapp.com",
+    projectId: "liseuse-4d450",
+    storageBucket: "liseuse-4d450.firebasestorage.app",
+    messagingSenderId: "393679230498",
+    appId: "1:393679230498:web:b859284f7c6f5632089c7b"
   },
-  // Étape « Drive » du guide : l'ID client OAuth, il finit par .apps.googleusercontent.com
-  googleClientId: ""
+  googleClientId: "393679230498-crm09e5jbf1rjphmf3fn2etusve7tra8.apps.googleusercontent.com"
 };
